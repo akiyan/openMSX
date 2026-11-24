@@ -11,6 +11,8 @@ variable opl3_register
 variable opl3_port
 
 variable start_time 0
+# from_start: the recording's time 0 is the start command, not the first write to a chip
+variable from_start false
 variable tick_time 0
 variable ticks
 variable music_data
@@ -66,6 +68,10 @@ Syntax: vgm_rec next
 
 Syntax: vgm_rec auto_next
 }}
+                "from_start"   {return {Makes the next recordings start their time at the start command instead of at the first data sent to a sound chip, so that the silence before it is kept and the VGM lines up with other recordings started at the same moment of emulated time (a video, a sound recording, a log). Optional argument true/false, defaults to true.
+
+Syntax: vgm_rec from_start
+}}
                 "prefix"   {return {Specify the prefix of the VGM files, instead of the default music.
 
 Syntax: vgm_rec prefix
@@ -85,7 +91,7 @@ Syntax: vgm_rec disable_hacks
 Syntax: vgm_rec <sub-command> [arguments if needed]
 
 Where sub-command is one of:
-start, stop, abort, next, auto_next, prefix, enable_hack or disable_hacks.
+start, stop, abort, next, auto_next, from_start, prefix, enable_hack or disable_hacks.
 
 Use 'help vgm_rec <sub-command>' to get more help on specific sub-commands.
 }}
@@ -110,7 +116,7 @@ proc tab_vgmrec {args} {
 		if {[lsearch -exact $args "start"] >= 0} {
 			concat $supported_chips
 		} else {
-			concat start stop abort next auto_next prefix enable_hack disable_hacks
+			concat start stop abort next auto_next from_start prefix enable_hack disable_hacks
 		}
 	}
 }
@@ -190,6 +196,14 @@ proc vgm_rec {args} {
 		}
 		set auto_next $paramBool
 		return "[expr {$auto_next ? "Enabled" : "Disabled"}] auto_next feature."
+	}
+
+	set from_start_index [lsearch -exact $args "from_start"]
+	if {$from_start_index >= 0} {
+		variable from_start
+		set param [lindex $args $from_start_index+1] ;# empty if past end
+		set from_start [expr {($param eq "") ? true : bool($param)}]
+		return "[expr {$from_start ? "Enabled" : "Disabled"}] from_start: [expr {$from_start ? "time 0 is the start command" : "time 0 is the first data"}]."
 	}
 
 	if {[lsearch -exact $args "abort"] >= 0} {
@@ -274,6 +288,10 @@ proc vgm_rec_start {} {
 	variable opl3_register      -1
 
 	variable ticks 0
+	variable from_start
+	if {$from_start} {
+		variable start_time [machine_info time]
+	}
 	variable music_data ""
 	variable temp_music_data ""
 
